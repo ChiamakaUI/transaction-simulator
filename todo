@@ -1,0 +1,15 @@
+Transaction Simulator (covers: traits, error handling, iterators, concurrency — ties to your Solana work)
+Build a mock transaction processor that:
+
+- Defines a Transaction trait with execute, validate, priority methods
+- Implements different transaction types (Transfer, Swap, Stake) with different behaviors
+- Uses custom error types with proper From implementations
+- Processes batches using iterator chains and rayon for parallelism
+- Tracks conflicts using DashMap or Arc<Mutex<HashSet>>
+- accounts, balances, pools, stakes
+
+// Check out the Transaction trait/process in the agave repo
+
+// Check out Transaction scheduler capstone project
+
+// Check out turbin3 escrow projects

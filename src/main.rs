@@ -21,6 +21,7 @@ fn main() {
             to_account: user_b,
             token: Token::SOL,
             amount: 10,
+            fee: 2
         }),
         Box::new(Swap {
             account: user_b,
@@ -28,14 +29,16 @@ fn main() {
             to_token: Token::USDC,
             amount_in: 5,
             rate: 100,
+            fee: 3,
         }),
         Box::new(Stake {
             account: user_a,
             token: Token::SOL,
             amount: 50,
+            fee: 5,
         }),
     ];
-    let processor = TransactionProcessor { queue: tx_list };
+    let mut processor = TransactionProcessor { queue: tx_list };
 
     processor.process_batch(&accounts_db);
     processor.distribute_rewards(&accounts_db);

@@ -120,8 +120,10 @@ pub struct TransactionProcessor {
 }
 
 impl TransactionProcessor {
-    pub fn process_batch(&self, state: &AccountDb) {
+    pub fn process_batch(&mut self, state: &AccountDb) {
         let manager = ConflictManager::new();
+
+        self.queue.sort_by(|a, b| b.priority().cmp(&a.priority()));
 
         self.queue.par_iter().for_each(|tx| {
             let keys = tx.required_keys();
@@ -129,6 +131,7 @@ impl TransactionProcessor {
             if manager.try_lock(&keys) {
                 if tx.validate(state).is_ok() {
                     let _ = tx.execute(&state);
+                    println!("Executed Tx touching {:?}", keys);
                 }
 
                 manager.unlock(&keys);

@@ -7,7 +7,8 @@ pub struct Transfer {
     pub to_account: Uuid,
     pub token: Token,
     pub amount: u64,
-} // From, To, Amount, Token
+    pub fee: u64,
+} 
 
 impl Transaction for Transfer {
     fn validate(&self, state: &AccountDb) -> Result<(), TransactionError> {
@@ -64,7 +65,7 @@ impl Transaction for Transfer {
     }
 
     fn priority(&self) -> u64 {
-        self.amount
+        self.fee
     }
 
     fn required_keys(&self) -> Vec<Uuid> {
@@ -78,7 +79,8 @@ pub struct Swap {
     pub rate: u64,
     pub amount_in: u64,
     pub account: Uuid,
-} // From, To, Amount, Slippage
+    pub fee: u64,
+}
 
 impl Transaction for Swap {
     fn execute(&self, state: &AccountDb) -> Result<(), TransactionError> {
@@ -87,7 +89,10 @@ impl Transaction for Swap {
             .get_mut(&self.account)
             .ok_or(TransactionError::AccountNotFound)?;
 
-        let mut from_token_balance = user_account.balances.get_mut(&self.from_token).unwrap();
+        let mut from_token_balance = user_account
+            .balances
+            .get_mut(&self.from_token)
+            .ok_or(TransactionError::TokenNotFound)?;
         from_token_balance.liquid_balance -= self.amount_in;
 
         let swap_amount = self.rate * self.amount_in;
@@ -128,7 +133,7 @@ impl Transaction for Swap {
     }
 
     fn priority(&self) -> u64 {
-        self.amount_in
+        self.fee
     }
 
     fn required_keys(&self) -> Vec<Uuid> {
@@ -140,7 +145,8 @@ pub struct Stake {
     pub amount: u64,
     pub token: Token,
     pub account: Uuid,
-} // Amount, 
+    pub fee: u64,
+}
 
 impl Transaction for Stake {
     fn execute(&self, state: &AccountDb) -> Result<(), TransactionError> {
@@ -180,7 +186,7 @@ impl Transaction for Stake {
     }
 
     fn priority(&self) -> u64 {
-        self.amount
+        self.fee
     }
 
     fn required_keys(&self) -> Vec<Uuid> {

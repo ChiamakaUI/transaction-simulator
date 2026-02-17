@@ -5,4 +5,5 @@ edition = "2024"
 
 [dependencies]
 dashmap = "6.1.0"
-uuid = "1.20.0"
+rayon = "1.11.0"
+uuid = { version = "1.20.0", features = ["v4"] }

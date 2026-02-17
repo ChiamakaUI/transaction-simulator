@@ -1,6 +1,7 @@
 use uuid::Uuid;
 
 use crate::state::{AccountBalance, AccountDb, Token, Transaction, TransactionError};
+
 pub struct Transfer {
     pub from_account: Uuid,
     pub to_account: Uuid,
@@ -31,7 +32,7 @@ impl Transaction for Transfer {
         Ok(())
     }
 
-    fn execute(&self, state: &mut AccountDb) -> Result<(), TransactionError> {
+    fn execute(&self, state: &AccountDb) -> Result<(), TransactionError> {
         let from_account = state
             .accounts
             .get_mut(&self.from_account)
@@ -65,6 +66,10 @@ impl Transaction for Transfer {
     fn priority(&self) -> u64 {
         self.amount
     }
+
+    fn required_keys(&self) -> Vec<Uuid> {
+        vec![self.from_account, self.to_account]
+    }
 }
 
 pub struct Swap {
@@ -76,10 +81,10 @@ pub struct Swap {
 } // From, To, Amount, Slippage
 
 impl Transaction for Swap {
-    fn execute(&self, state: &mut AccountDb) -> Result<(), TransactionError> {
+    fn execute(&self, state: &AccountDb) -> Result<(), TransactionError> {
         let user_account = state
             .accounts
-            .get(&self.account)
+            .get_mut(&self.account)
             .ok_or(TransactionError::AccountNotFound)?;
 
         let mut from_token_balance = user_account.balances.get_mut(&self.from_token).unwrap();
@@ -125,6 +130,10 @@ impl Transaction for Swap {
     fn priority(&self) -> u64 {
         self.amount_in
     }
+
+    fn required_keys(&self) -> Vec<Uuid> {
+        vec![self.account]
+    }
 }
 
 pub struct Stake {
@@ -134,7 +143,7 @@ pub struct Stake {
 } // Amount, 
 
 impl Transaction for Stake {
-    fn execute(&self, state: &mut AccountDb) -> Result<(), TransactionError> {
+    fn execute(&self, state: &AccountDb) -> Result<(), TransactionError> {
         let user_account = state
             .accounts
             .get(&self.account)
@@ -172,5 +181,9 @@ impl Transaction for Stake {
 
     fn priority(&self) -> u64 {
         self.amount
+    }
+
+    fn required_keys(&self) -> Vec<Uuid> {
+        vec![self.account]
     }
 }

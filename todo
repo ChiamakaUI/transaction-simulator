@@ -6,10 +6,11 @@ Build a mock transaction processor that:
 - Uses custom error types with proper From implementations
 - Processes batches using iterator chains and rayon for parallelism
 - Tracks conflicts using DashMap or Arc<Mutex<HashSet>>
-- accounts, balances, pools, stakes
 
 // Check out the Transaction trait/process in the agave repo
 
 // Check out Transaction scheduler capstone project
 
 // Check out turbin3 escrow projects
+
+// add Readme

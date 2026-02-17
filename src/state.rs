@@ -1,6 +1,6 @@
 use dashmap::{DashMap, DashSet};
-use std::sync::Arc;
 use rayon::prelude::*;
+use std::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -10,11 +10,13 @@ pub enum Token {
     SOL,
 }
 
+#[derive(Clone, Copy)]
 pub struct AccountBalance {
     pub liquid_balance: u64,
     pub staked_balance: u64,
 }
 
+#[derive(Clone)]
 pub struct Account {
     pub balances: DashMap<Token, AccountBalance>,
 }
@@ -28,6 +30,39 @@ impl AccountDb {
         Self {
             accounts: Arc::new(DashMap::new()),
         }
+    }
+
+    pub fn create_account(&self) -> Uuid {
+        let user_id = Uuid::new_v4();
+        self.accounts.insert(
+            user_id,
+            Account {
+                balances: DashMap::new(),
+            },
+        );
+        user_id
+    }
+
+    pub fn add_balance(&self, id: Uuid, token: Token, amount: u64) -> Result<(), TransactionError> {
+        if amount == 0 {
+            return Err(TransactionError::InvalidAmount);
+        }
+        let user_account = self
+            .accounts
+            .get(&id)
+            .ok_or(TransactionError::AccountNotFound)?;
+
+        user_account
+            .balances
+            .entry(token)
+            .and_modify(|bal| {
+                bal.liquid_balance += amount;
+            })
+            .or_insert(AccountBalance {
+                liquid_balance: amount,
+                staked_balance: 0,
+            });
+        Ok(())
     }
 }
 
@@ -81,11 +116,11 @@ impl ConflictManager {
 }
 
 pub struct TransactionProcessor {
-    queue: Vec<Box<dyn Transaction>>,
+    pub queue: Vec<Box<dyn Transaction>>,
 }
 
 impl TransactionProcessor {
-    fn process_batch(&self, state:&AccountDb ) {
+    pub fn process_batch(&self, state: &AccountDb) {
         let manager = ConflictManager::new();
 
         self.queue.par_iter().for_each(|tx| {
@@ -97,84 +132,24 @@ impl TransactionProcessor {
                 }
 
                 manager.unlock(&keys);
-
             } else {
-
+                println!("Conflict detected on {:?}, skipping this round...", keys);
             }
         });
     }
 
-    fn distribute_rewards(&self) {}
+    pub fn distribute_rewards(&self, state: &AccountDb) {
+        for account_entry in state.accounts.iter() {
+            let account = account_entry.value();
+
+            for mut balance_entry in account.balances.iter_mut() {
+                let balance = balance_entry.value_mut();
+
+                if balance.staked_balance > 0 {
+                    let reward = balance.staked_balance / 20;
+                    balance.liquid_balance += reward;
+                }
+            }
+        }
+    }
 }
-
-// struct TransactionScheduler {
-//     queue: Vec<Box<dyn Transaction>>,
-// }
-
-// impl TransactionScheduler {
-//     // group/sort transactions
-//     fn process(&mut self, state: &mut AccountDb) {
-//         // higher priority first
-//         self.queue.sort_by_key(|tx| std::cmp::Reverse(tx.priority()));
-
-//         for tx in self.queue.drain(..) {
-//             if let Err(e) = tx.validate(state) {
-//                 println!("Validation failed: {:?}", e);
-//                 continue;
-//             }
-
-//             if let Err(e) = tx.execute(state) {
-//                 println!("Execution failed: {:?}", e);
-//             }
-//         }
-//     }
-// }
-
-// --- The Scheduler/Processor ---
-
-// struct TransactionProcessor {
-//     state: Arc<DashMap<Uuid, Account>>,
-// }
-
-// impl TransactionProcessor {
-//     pub fn new() -> Self {
-//         Self { state: Arc::new(DashMap::new()) }
-//     }
-
-//     pub fn process_batch(&self, txs: Vec<Box<dyn Transaction>>) {
-//         // 1. Parallel validation and execution using Rayon
-//         // In a real blockchain, we'd group non-conflicting TXs together
-//         txs.into_par_iter().for_each(|tx| {
-//             // Check for locks/conflicts (Simplified: DashMap handles low-level entry locking)
-//             match tx.validate(&self.state) {
-//                 Ok(_) => {
-//                     if let Err(e) = tx.execute(&self.state) {
-//                         println!("Execution failed: {}", e);
-//                     } else {
-//                         println!("Transaction processed successfully!");
-//                     }
-//                 }
-//                 Err(e) => println!("Validation failed: {}", e),
-//             }
-//         });
-//     }
-
-//     pub fn distribute_rewards(&self) {
-//         println!("--- Distributing Rewards ---");
-
-//         self.state.iter().for_each(|entry| {
-//             let account = entry.value();
-
-//             // Chain: Iterate through staked tokens, calculate 5% reward, and add it
-//             account.staked_balances.iter_mut().for_each(|mut pair| {
-//                 let (token, staked_amount) = pair.pair_mut();
-//                 let reward = (*staked_amount as f64 * 0.05) as u64;
-
-//                 if reward > 0 {
-//                     *staked_amount += reward;
-//                     println!("Account {:?} earned {} {:?} in rewards", account.id, reward, token);
-//                 }
-//             });
-//         });
-//     }
-// }

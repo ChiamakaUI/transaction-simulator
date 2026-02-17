@@ -95,7 +95,7 @@ impl Transaction for Swap {
             user_account
                 .balances
                 .entry(self.to_token)
-                .insert(AccountBalance {
+                .or_insert(AccountBalance {
                     liquid_balance: 0,
                     staked_balance: 0,
                 });

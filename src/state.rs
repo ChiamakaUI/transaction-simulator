@@ -1,6 +1,6 @@
 use dashmap::{DashMap, DashSet};
 use rayon::prelude::*;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -121,24 +121,35 @@ pub struct TransactionProcessor {
 
 impl TransactionProcessor {
     pub fn process_batch(&mut self, state: &AccountDb) {
-        let manager = ConflictManager::new();
+        let mut pending: Vec<Box<dyn Transaction>> = std::mem::take(&mut self.queue);
+        let mut retries = 0;
+        let max_retries = 3;
 
-        self.queue.sort_by(|a, b| b.priority().cmp(&a.priority()));
+        while !pending.is_empty() && retries < max_retries {
+            pending.sort_by(|a, b| b.priority().cmp(&a.priority()));
 
-        self.queue.par_iter().for_each(|tx| {
-            let keys = tx.required_keys();
+            let manager = ConflictManager::new();
+            let failed: Arc<Mutex<Vec<Box<dyn Transaction>>>> = Arc::new(Mutex::new(Vec::new()));
 
-            if manager.try_lock(&keys) {
-                if tx.validate(state).is_ok() {
-                    let _ = tx.execute(&state);
-                    println!("Executed Tx touching {:?}", keys);
+            pending.into_par_iter().for_each(|tx| {
+                let keys = tx.required_keys();
+
+                if manager.try_lock(&keys) {
+                    if tx.validate(state).is_ok() {
+                        let _ = tx.execute(&state);
+                        println!("Executed Tx touching {:?}", keys);
+                    }
+
+                    manager.unlock(&keys);
+                } else {
+                    failed.lock().unwrap().push(tx);
                 }
+            });
 
-                manager.unlock(&keys);
-            } else {
-                println!("Conflict detected on {:?}, skipping this round...", keys);
-            }
-        });
+            let mut guard = failed.lock().unwrap();
+            pending = std::mem::take(&mut *guard);
+            retries += 1;
+        }
     }
 
     pub fn distribute_rewards(&self, state: &AccountDb) {
